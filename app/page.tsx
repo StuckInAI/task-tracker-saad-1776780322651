@@ -14,6 +14,7 @@ type Todo = {
   completed: boolean;
   priority: string;
   created_at: string;
+  user_id: string;
 };
 
 const priorityConfig: Record<Priority, { label: string; color: string; bg: string; border: string }> = {
@@ -107,7 +108,7 @@ export default function HomePage() {
   }
 
   async function addTodo() {
-    if (!supabase) return;
+    if (!supabase || !user) return;
     if (!newTitle.trim()) return;
     setSubmitting(true);
     const { error: err } = await supabase.from('todos').insert([
@@ -116,6 +117,7 @@ export default function HomePage() {
         description: newDescription.trim() || null,
         completed: false,
         priority: newPriority,
+        user_id: user.id,
       },
     ]);
     if (err) {
