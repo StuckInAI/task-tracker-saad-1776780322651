@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { createClient } from '@supabase/supabase-js';
-import { Plus, Check, Trash2, AlertCircle, Clock, ChevronDown, X, Loader2 } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import type { User } from '@supabase/supabase-js';
+import { Plus, Check, Trash2, AlertCircle, Clock, X, Loader2, LogOut, User as UserIcon } from 'lucide-react';
 
 type Priority = 'low' | 'medium' | 'high';
 
@@ -14,15 +15,6 @@ type Todo = {
   priority: string;
   created_at: string;
 };
-
-function getSupabaseClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key);
-}
-
-const supabase = getSupabaseClient();
 
 const priorityConfig: Record<Priority, { label: string; color: string; bg: string; border: string }> = {
   low: {
@@ -53,6 +45,8 @@ function getPriorityConfig(priority: string) {
 }
 
 export default function HomePage() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [todos, setTodos] = useState<Todo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,12 +60,34 @@ export default function HomePage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    fetchTodos();
+    if (!supabase) {
+      setAuthLoading(false);
+      return;
+    }
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUser(session?.user ?? null);
+      setAuthLoading(false);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      if (!session) {
+        window.location.href = '/login';
+      }
+    });
+    return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      fetchTodos();
+    } else if (!authLoading && !user) {
+      window.location.href = '/login';
+    }
+  }, [authLoading, user]);
 
   async function fetchTodos() {
     if (!supabase) {
-      setError('Supabase is not configured. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.');
+      setError('Supabase is not configured.');
       setLoading(false);
       return;
     }
@@ -139,6 +155,12 @@ export default function HomePage() {
     }
   }
 
+  async function handleSignOut() {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    window.location.href = '/login';
+  }
+
   const filteredTodos = todos.filter((t) => {
     const statusMatch =
       filter === 'all' ||
@@ -151,16 +173,51 @@ export default function HomePage() {
   const totalCount = todos.length;
   const completedCount = todos.filter((t) => t.completed).length;
   const activeCount = todos.filter((t) => !t.completed).length;
-
   const progressPct = totalCount === 0 ? 0 : Math.round((completedCount / totalCount) * 100);
+
+  if (authLoading) {
+    return (
+      <main className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen py-10 px-4">
       <div className="max-w-2xl mx-auto">
         {/* Header */}
-        <div className="mb-8 text-center">
-          <h1 className="text-4xl font-bold text-white mb-1 tracking-tight">My Todos</h1>
-          <p className="text-slate-400 text-sm">Stay organised. Get things done.</p>
+        <div className="mb-8 flex items-center justify-between">
+          <div>
+            <h1 className="text-4xl font-bold text-white tracking-tight">My Todos</h1>
+            <p className="text-slate-400 text-sm mt-0.5">Stay organised. Get things done.</p>
+          </div>
+          {user && (
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2">
+                {user.user_metadata?.avatar_url ? (
+                  <img
+                    src={user.user_metadata.avatar_url}
+                    alt="avatar"
+                    className="w-6 h-6 rounded-full"
+                  />
+                ) : (
+                  <UserIcon className="w-4 h-4 text-slate-400" />
+                )}
+                <span className="text-slate-300 text-xs max-w-[120px] truncate">
+                  {user.user_metadata?.full_name || user.email}
+                </span>
+              </div>
+              <button
+                onClick={handleSignOut}
+                title="Sign out"
+                className="flex items-center gap-1.5 bg-white/5 hover:bg-rose-500/10 border border-white/10 hover:border-rose-500/30 text-slate-400 hover:text-rose-400 rounded-xl px-3 py-2 text-xs font-medium transition-all"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign out
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Stats */}
