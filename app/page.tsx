@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { User } from '@supabase/supabase-js';
-import { Plus, Check, Trash2, AlertCircle, Clock, X, Loader2, LogOut, User as UserIcon } from 'lucide-react';
+import { Plus, Check, Trash2, AlertCircle, Clock, X, Loader2, LogOut, User as UserIcon, LayoutTemplate } from 'lucide-react';
 
 type Priority = 'low' | 'medium' | 'high';
 
@@ -196,6 +196,13 @@ export default function HomePage() {
           </div>
           {user && (
             <div className="flex items-center gap-3">
+              <a
+                href="/portfolio"
+                className="flex items-center gap-1.5 bg-white/5 hover:bg-purple-500/10 border border-white/10 hover:border-purple-500/30 text-slate-400 hover:text-purple-400 rounded-xl px-3 py-2 text-xs font-medium transition-all"
+              >
+                <LayoutTemplate className="w-4 h-4" />
+                Portfolio
+              </a>
               <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2">
                 {user.user_metadata?.avatar_url ? (
                   <img
